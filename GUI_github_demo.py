@@ -5,6 +5,7 @@ import portal_online_bundle as bundle
 import portal_github_transport as transport
 import portal_local_contract as c
 from portal_data import format_utc
+from portal_status_timeline import render as render_timeline
 
 st.set_page_config(page_title="Aluclad | Order Status Tracker",page_icon="📦",layout="centered")
 
@@ -40,6 +41,7 @@ def show(order):
                 v=order[k]
                 st.metric(label,"N/A" if v is None else f"{v:g}%",label_visibility="collapsed")
                 if v is not None:st.progress(float(v)/100)
+    render_timeline(st,order["stage"])
     st.subheader("Latest customer updates")
     for u in order["updates"]:
         st.markdown('<div style="background:#f4f6f9;color:#20374f;border:1px solid #dce3ed;border-radius:8px;padding:15px;margin-bottom:10px">'
