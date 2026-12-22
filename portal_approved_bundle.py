@@ -34,10 +34,17 @@ def access_expiry(snapshot,days):
 EMAIL=re.compile(r"\b[^\s@]+@[^\s@]+\.[A-Za-z]{2,}\b")
 PHONE=re.compile(r"(?<![A-Za-z0-9])(?:\+\d|\(?0\d)[\d ()-]{6,23}\d(?!\d)")
 
+def phone_review_needed(snapshot):
+    """Advisory only: a reviewed site telephone may be necessary for delivery."""
+    addr=snapshot["order"].get("delivery_address") or ""
+    return any(sum(ch.isdigit() for ch in m.group())>=8 for m in PHONE.finditer(addr))
+
 def ensure_address_review(snapshot):
     addr=snapshot["order"].get("delivery_address") or ""
-    if EMAIL.search(addr) or any(sum(ch.isdigit() for ch in m.group())>=8 for m in PHONE.finditer(addr)):
-        raise ValueError("Remove telephone/email details from the customer-facing delivery address and re-approve locally.")
+    # Phone-like text is allowed after the operator reviews the exact address.
+    # Email remains blocked; this is not a comprehensive contact-data detector.
+    if EMAIL.search(addr):
+        raise ValueError("Remove email details from the customer-facing delivery address and re-approve locally.")
 
 def validate(data,revision,now):
     if type(revision) is not int or not 1<=revision<=999999999:
