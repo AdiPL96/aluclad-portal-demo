@@ -1,10 +1,9 @@
-"""Aluclad Portal v0.8 — approved GitHub pilot, never connects to SQL."""
+"""Aluclad Portal v0.9 — approved GitHub pilot, never connects to SQL."""
 import html
 import streamlit as st
 import portal_online_bundle as bundle
 import portal_github_approved_transport as transport
 import portal_approved_bundle as approved
-import re
 import portal_local_contract as c
 from portal_data import format_utc
 from portal_status_timeline import render as render_timeline
@@ -26,6 +25,8 @@ def value(label,text):
 
 def show(order):
     st.subheader(order["project"])
+    if order.get("stale"):
+        st.warning("These are the last approved order details. They have not been updated in the last 24 hours.")
     st.caption("Order reference");st.text(order["reference"])
     if order.get("package"):st.caption("Package");st.text(order["package"])
     if order.get("delivery_address") or order.get("post_code"):
@@ -65,7 +66,7 @@ try:
     key=st.secrets["PORTAL_BUNDLE_KEY"]
     if st.secrets.get("PORTAL_BUNDLE_MODE")!="approved":raise ValueError()
     scope=st.secrets["PORTAL_PILOT_SO"]
-    if not isinstance(scope,str) or not re.fullmatch(r"(?:SO|SA)[0-9]{1,12}",scope):raise ValueError()
+    if not approved.valid_scope(scope):raise ValueError()
     transport.validate_repo(repo)
     bundle._key(key)
     mode="approved"
@@ -91,10 +92,9 @@ def panel():
         # Only ciphertext is cached. No code, decrypted order or key is cached globally.
         revision,raw=fetch_encrypted(repo,read_token)
         data=approved.decode(raw,key,revision,c.now_utc())
-        if any(e["snapshot"]["order"]["reference"]!=scope for e in data["entries"].values()):
-            raise ValueError("Unexpected pilot scope")
+        approved.scope_check(data,scope)
         order=approved.lookup(raw,key,revision,token)
-        if order and order["reference"]!=scope:raise ValueError("Unexpected approved order")
+        if order and not approved.scope_allows(scope,order["reference"]):raise ValueError("Unexpected approved order")
     except Exception:
         st.warning("Order information is temporarily unavailable.");return
     if not order:
